@@ -355,7 +355,6 @@ function Nonlinear_Diffusion_step!(Arrays, Mat_tup::Tuple, Phases, Grid, dt, Num
     while err > Num.convergence && iter < Num.max_iter
         compute_phase_param!(Arrays.ϕ, compute_meltfraction, Mat_tup, Phases, args1)
         compute_phase_param!(Arrays.dϕdT, compute_dϕdT, Mat_tup, Phases, args1)
-        iter == 1 && haskey(Arrays, :pt_phiold) && (Arrays.pt_phiold .= Arrays.ϕ)     # melt fraction at the previous time level (the first iterate is T)
         compute_phase_param!(Arrays.Rho, compute_density, Mat_tup, Phases, args1)
         lithostatic_pressure!(Arrays.P, Arrays.Rho, g, Δ[N])
         compute_phase_param!(Arrays.Cp, compute_heatcapacity, Mat_tup, Phases, args1)
@@ -368,6 +367,7 @@ function Nonlinear_Diffusion_step!(Arrays, Mat_tup::Tuple, Phases, Grid, dt, Num
             @. Arrays.dϕdT = ifelse(Arrays.Z < minZ, zero(FT), Arrays.dϕdT)
             @. Arrays.ϕ = ifelse(Arrays.Z < minZ, zero(FT), Arrays.ϕ)
         end
+        iter == 1 && haskey(Arrays, :pt_phiold) && (Arrays.pt_phiold .= Arrays.ϕ)     # melt fraction at the previous time level (the first iterate is T), with the deactivation applied
 
         if _use_implicit(Num)
             n_apt = apt_diffusion_solve!(Arrays, dt, Δ, R, Num)    # implicit step, includes the boundary conditions
