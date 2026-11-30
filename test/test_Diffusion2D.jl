@@ -451,6 +451,17 @@ end;
     @test all(iszero, Arrays.ϕ[deep])
     @test all(iszero, Arrays.dϕdT[deep])
     @test all(>(0), Arrays.ϕ[.!deep])
+
+    # implicit step: a uniform temperature without sources stays as it is, so no latent heat is released at depth
+    names = (names..., :Qrelax, :Qenth, :pt_C, :pt_b, :pt_phiold, :pt_res, :pt_Tk, :pt_Tkm1, :pt_Tn)
+    Arrays = CreateArrays(Dict(N => NamedTuple{names}(ntuple(_ -> 0, length(names)))))
+    GridArray!(Arrays.R, Arrays.Z, Grid)
+    Arrays.T .= 900.0
+    Num = NumParam(; Nx = N[1], Nz = N[2], solver = :implicit_enthalpy, deactivate_La_at_depth = true, deactivationDepth = -10.0e3)
+    Nonlinear_Diffusion_step!(Arrays, Mat, Phases, Grid, 1.0e8, Num)
+    @test all(T -> isapprox(T, 900.0; atol = 1.0e-3), Arrays.Tnew)
+    @test all(iszero, Arrays.ϕ[deep])
+    @test all(>(0), Arrays.ϕ[.!deep])
 end;
 
 @testset "relaxation term (explicit) and bottom heat flux (implicit)" begin
