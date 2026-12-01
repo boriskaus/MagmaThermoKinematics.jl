@@ -5,6 +5,7 @@
 [![Build Status](https://github.com/boriskaus/MagmaThermoKinematics.jl/workflows/CI/badge.svg)](https://github.com/boriskaus/MagmaThermoKinematics.jl/actions)
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.18412203.svg)](https://zenodo.org/doi/10.5281/zenodo.18412203)
 [![codecov](https://codecov.io/gh/boriskaus/MagmaThermoKinematics.jl/graph/badge.svg?token=RHOL3SU2YE)](https://codecov.io/gh/boriskaus/MagmaThermoKinematics.jl)
+[![status](https://joss.theoj.org/papers/2439033fcee4e1807e216412d01ab35f/status.svg)](https://joss.theoj.org/papers/2439033fcee4e1807e216412d01ab35f)
 
 Understanding how magmatic systems work is of interest to a wide range of Earth Scientists.
 
