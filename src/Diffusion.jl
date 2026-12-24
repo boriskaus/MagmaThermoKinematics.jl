@@ -309,6 +309,23 @@ materials_on_backend(Mat_tup, backend) = Adapt.adapt(_BackendAdaptor(backend), M
 radioactive_heat_at_Z(MatParam, phase, args) = compute_radioactive_heat(MatParam, phase, (; z = -args.Z))
 
 """
+    depth_below_surface(Z, Phases, AirPhase = 0) -> depth
+
+Depth [m, positive downward] of every cell below the surface, for laws that depend on it (e.g. GeoParams' `Hydrothermal_Conductivity`).
+In columns with air (phase `AirPhase`) above the rock, the surface is the topmost rock cell, so that the depth follows the topography, also when it
+changes with time; in all other columns it is `z = 0`. The depth is negative in the air. The result is lazy: it is evaluated per
+cell when indexed, and only the elevation of the surface of every column is stored.
+"""
+function depth_below_surface(Z, Phases, AirPhase = 0)
+    N, FT = ndims(Z), eltype(Z)
+    lowest = typemin(FT)
+    top = mapreduce((z, p) -> ifelse(p == AirPhase, lowest, z), max, Z, Phases; dims = N, init = lowest)      # topmost rock cell of every column
+    Ztop = reshape(selectdim(Z, N, size(Z, N)), size(top))
+    Zsurf = @. ifelse((top > lowest) & (top < Ztop), top, zero(FT))
+    return Broadcast.instantiate(Broadcast.broadcasted(-, Zsurf, Z))
+end
+
+"""
     Nonlinear_Diffusion_step!(Arrays, Mat_tup, Phases, Grid, dt, Num = Numeric_params())
 
 Performs a single, nonlinear, diffusion step during which temperature dependent
@@ -331,6 +348,7 @@ function Nonlinear_Diffusion_step!(Arrays, Mat_tup::Tuple, Phases, Grid, dt, Num
     @. Arrays.T_K = Arrays.T + T₀
     Arrays.T_it_old .= Arrays.T
     args1 = haskey(Arrays, :index) ? (; T = Arrays.T_K, P = Arrays.P, index = Arrays.index) : (; T = Arrays.T_K, P = Arrays.P)
+    args_k = merge(args1, (; z = depth_below_surface(Arrays.Z, Phases, _opt(Num, :AirPhase, 0))))      # the conductivity can also depend on depth
     compute_phase_param!(Arrays.Hr, radioactive_heat_at_Z, Mat_tup, Phases, (; Z = Arrays.Z))   # independent of T
     haskey(Arrays, :Qsrc) && (Arrays.Hr .+= Arrays.Qsrc)         # volumetric source term [W/m³], set by the user
     if _opt(Num, :convection, false)                           # Nusselt numbers of the melt-rich regions from the state at the beginning of the step
@@ -339,7 +357,7 @@ function Nonlinear_Diffusion_step!(Arrays, Mat_tup::Tuple, Phases, Grid, dt, Num
         compute_phase_param!(Arrays.ϕ, compute_meltfraction, Mat_tup, Phases, args1)
         compute_phase_param!(Arrays.Rho, compute_density, Mat_tup, Phases, args1)
         compute_phase_param!(Arrays.Cp, compute_heatcapacity, Mat_tup, Phases, args1)
-        compute_phase_param!(Arrays.Kc, compute_conductivity, Mat_tup, Phases, args1)
+        compute_phase_param!(Arrays.Kc, compute_conductivity, Mat_tup, Phases, args_k)
         compute_convective_nusselt!(
             Arrays.Nu, Arrays.Kc, Arrays.T_K, Arrays.ϕ, Arrays.Rho, Arrays.Cp, Phases, Arrays.Z, Δ[N], something(Num.convection_viscosity, DEFAULT_CONVECTION_VISCOSITY); z_split = Num.convection_z_split, g, ϕ_crit = Num.convection_phi,
             α = Num.convection_alpha, coeffs = Num.convection_coeffs, Ra_crit = Num.convection_Ra_crit, Nu_max = Num.convection_Nu_max, strainrate = Num.convection_strainrate, boundary_layer = Num.convection_boundary_layer, air_phase = _opt(Num, :AirPhase, 0)
@@ -358,7 +376,7 @@ function Nonlinear_Diffusion_step!(Arrays, Mat_tup::Tuple, Phases, Grid, dt, Num
         compute_phase_param!(Arrays.Rho, compute_density, Mat_tup, Phases, args1)
         lithostatic_pressure!(Arrays.P, Arrays.Rho, g, Δ[N])
         compute_phase_param!(Arrays.Cp, compute_heatcapacity, Mat_tup, Phases, args1)
-        compute_phase_param!(Arrays.Kc, compute_conductivity, Mat_tup, Phases, args1)
+        compute_phase_param!(Arrays.Kc, compute_conductivity, Mat_tup, Phases, args_k)
         _opt(Num, :convection, false) && (Arrays.Kc .*= Arrays.Nu)         # enhanced conductivity of the melt-rich regions (Nusselt numbers of the beginning of the step)
         compute_phase_param!(Arrays.Hl, compute_latent_heat, Mat_tup, Phases, args1)
 

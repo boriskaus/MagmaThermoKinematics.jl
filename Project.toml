@@ -1,6 +1,6 @@
 name = "MagmaThermoKinematics"
 uuid = "e7fe3d1a-f102-40b5-a66b-64b14986c4c8"
-version = "0.8.0"
+version = "0.8.1"
 authors = ["Boris Kaus <kaus@uni-mainz.de>", "Pascal Aellig <paellig@uni-mainz.de>"]
 
 [deps]
@@ -28,7 +28,7 @@ ZirconGrowthExt = "ZirconGrowth"
 [compat]
 Adapt = "4"
 Aqua = "0.8"
-GeoParams = "0.9"
+GeoParams = "0.9, 0.10"
 GeophysicalModelGenerator = "0.7, 0.8, 0.9, 0.10"
 InjectSills = "0.3.1"
 Interpolations = "0.13 - 0.16"

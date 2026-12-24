@@ -136,6 +136,25 @@ Supported configurations include:
 
 Grids have constant spacing, or are refined in a zone of interest along every direction while keeping the number of grid points (see [Grid Refinement](grid_refinement.md)).
 
+### Hydrothermal cooling of the shallow crust
+
+Hydrothermal circulation can cool the permeable crust above a shallow magma body much faster than conduction. This can be mimicked with the conductivity law `Hydrothermal_Conductivity` of GeoParams (version 0.10.4 or later), which multiplies the conductivity of the rock by a Nusselt number that decreases with depth and vanishes across the brittle-ductile transition:
+
+```julia
+SetMaterialParams(
+    Name = "Permeable crust", Phase = 1,
+    Conductivity = Hydrothermal_Conductivity(krock = T_Conductivity_Whittington(), Nu0 = 8, T_low = 400C, T_high = 600C, Z_h = 8.66km),
+    # ... the other laws
+)
+```
+
+It is set per phase, so that sills or a sealing layer can keep the conductivity of the rock. A few points to consider:
+
+- **Depth.** The solver passes the depth `z` below the surface to all conductivity laws. In columns with air (phase `AirPhase`) above the rock the depth is measured from the topmost rock cell, so that it follows the topography; otherwise it is measured from ``z = 0``.
+- **Time step.** The explicit solver needs a time step that is about `Nu0` times smaller, which `MTK_GeoParams` takes into account unless `dt` was set explicitly. The implicit solver (`solver = :implicit_enthalpy`) has no such limit and is recommended.
+- **Initial geotherm.** The circulation also cools the crust far away from the magma. A linear initial geotherm is therefore not in equilibrium with this conductivity and changes with time, also without intrusions.
+- **Parameters.** `Nu0` and the temperatures of the transition are poorly known and strongly affect how fast a shallow intrusion cools, so it is best to test a range of values.
+
 ### Parameterised convection of melt-rich regions
 
 Magma with a low crystal content convects vigorously, which keeps its interior close to isothermal and moves heat to its boundaries much faster than conduction. With `NumParam(solver = :implicit_enthalpy, convection = true)` this is mimicked by an enhanced ("hyper-") conductivity ``K_{eff} = Nu\,K`` in every connected melt-rich region, with the Nusselt number ``Nu`` from the Rayleigh number of the region. The same approach, an effective conductivity ``k = k_m Nu(Ra)``, is used for magma chambers by [Gerbault et al. (2025)](https://doi.org/10.5194/se-16-1307-2025). The default is `convection = false`, which leaves everything unchanged.

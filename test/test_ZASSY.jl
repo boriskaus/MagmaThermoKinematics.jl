@@ -454,7 +454,9 @@ end # end of main function
         x, z, T, Time_vec, Melt_Time, Tracers, dike_poly, Grid, Phases = MainCode_2D(MatParam, Num, Sill_params)  # start the main code
 
         @test sum(T) / prod(size(T)) ≈ 351.82736709405805 rtol = 1.0e-4
-        @test sum(Melt_Time) ≈ 10.401072714369263 rtol = 1.0e-4
+        # GeoParams 0.10.2 removed the jumps of `MeltingParam_Assimilation` at X = 1/2 and at the liquidus, which changes the total melt by 0.11%
+        Melt_ref = pkgversion(GeoParams) >= v"0.10.2" ? 10.412778400980102 : 10.401072714369263
+        @test sum(Melt_Time) ≈ Melt_ref rtol = 1.0e-4
 
 
     end
