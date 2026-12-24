@@ -271,6 +271,36 @@ function set_grid_spacing!(Num::NumParam, Grid::GridData)
 end
 
 """
+    limit_timestep_hydrothermal!(Num::NumParam, Mat_tup::Tuple) -> Num
+
+Reduce the time step of the explicit solver to the stability limit of materials whose conductivity is enhanced by hydrothermal circulation
+(GeoParams' `Hydrothermal_Conductivity`): `κ_time` is raised to their largest diffusivity, and `dt` and `nt` are recomputed unless they were set
+explicitly, in which case a warning is printed if `dt` is too large. Nothing changes for other materials or for the implicit solver.
+"""
+function limit_timestep_hydrothermal!(Num::NumParam, Mat_tup::Tuple)
+    Num.solver === :explicit || return Num
+    κ = Num.κ_time
+    for mm in Mat_tup
+        (isempty(mm.Conductivity) || !hasfield(typeof(mm.Conductivity[1]), :krock)) && continue
+        k = maximum(T -> compute_conductivity(mm.Conductivity[1], (; T, P = 0.0, z = 0.0)), 273.15:50.0:1273.15)      # largest at the surface
+        cp = hasfield(typeof(mm.HeatCapacity[1]), :Cp) ? NumValue(mm.HeatCapacity[1].Cp) : 1050
+        ρ = hasfield(typeof(mm.Density[1]), :ρ) ? NumValue(mm.Density[1].ρ) : 2700
+        κ = max(κ, k / (cp * ρ))
+    end
+    κ > Num.κ_time || return Num
+    dt_derived = Num.dt == _stable_dt(Num.fac_dt, Num.Δmin, Num.κ_time)
+    nt_derived = Num.nt == floor(Int, Num.maxTime / Num.dt)
+    Num.κ_time = κ
+    if dt_derived
+        Num.dt = _stable_dt(Num.fac_dt, Num.Δmin, κ)
+        nt_derived && (Num.nt = floor(Int, Num.maxTime / Num.dt))
+    elseif Num.dt > _stable_dt(1.0, Num.Δmin, κ)
+        @warn "The time step dt = $(Num.dt) s is above the stability limit $(_stable_dt(1.0, Num.Δmin, κ)) s of the explicit solver with the hydrothermally enhanced conductivity; reduce it or use solver = :implicit_enthalpy"
+    end
+    return Num
+end
+
+"""
     copy_params(Num::NumParam; kwargs...) -> NumParam
 
 Independent copy of the numerical parameters with the given fields changed, e.g. `copy_params(Num; Nx = 101, fac_dt = 0.2)`.
